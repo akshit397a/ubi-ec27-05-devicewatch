@@ -1,0 +1,68 @@
+# DeviceWatch Documentation Index
+
+Welcome to the **DeviceWatch — Medical Device Surveillance Intelligence Platform** documentation hub.  
+This repository currently contains **Phase 2: System Design & Architecture** deliverables.
+
+---
+
+## Quick Navigation
+
+### Phase 2 Overview & Status
+- [Phase 2 Completion Report](PHASE_2_COMPLETION_REPORT.md) — Summary, architecture decisions, verification checklist, and Phase 3 handoff
+- [Project Roadmap (Phases 1–11)](project_roadmap.md) — Full phased execution plan and acceptance criteria
+
+### Architecture
+- [Project Structure Review](architecture/project_structure_review.md) — Baseline repo inspection, Phase 1 findings, and tool availability
+- [System Architecture](architecture/system_architecture.md) — Complete end-to-end Mermaid diagram and component responsibilities
+- [Data Pipeline (Bronze–Silver–Gold)](architecture/data_pipeline.md) — Ingestion, validation, deduplication, lineage, and retry design
+- [Backend Architecture (FastAPI)](architecture/backend_architecture.md) — Module layout, request flow, and `/api/v1` API specification
+- [Frontend Architecture (React + Vite)](architecture/frontend_architecture.md) — 11 planned pages, component hierarchy, auth flow, and Recharts strategy
+
+### Database (PostgreSQL 16 + pgvector)
+- [Database Schema](database/database_schema.md) — Full table-by-table column, key, and constraint specification
+- [Entity-Relationship Diagram (ERD)](database/erd.md) — Mermaid `erDiagram` of all 13 tables
+- [PostgreSQL DDL (`schema.sql`)](database/schema.sql) — Executable SQL blueprint (design artifact; not run yet)
+- [Indexing Strategy](database/indexing_strategy.md) — B-Tree, GIN, partial, and HNSW `pgvector` index rationale
+
+### AI/ML Intelligence Layer
+- [AI/ML Architecture](ai-ml/ai_architecture.md) — Unified overview of classification, RAG, and LangGraph agent
+- [Failure-Mode Classification Design](ai-ml/classification_design.md) — Taxonomy, hybrid rules + LLM workflow, imbalance handling
+- [RAG Safety Assistant Design](ai-ml/rag_design.md) — LangChain + Sentence Transformers + pgvector + Ollama + citations
+- [LangGraph Surveillance Agent Design](ai-ml/agent_design.md) — 4 scoped tools, `StateGraph`, draft-only safety boundary
+- [AI/ML Evaluation Strategy](ai-ml/evaluation_strategy.md) — 60+ narrative classification plan, 15+ question RAG eval, agent tests
+
+### Security, RBAC & Governance
+- [Security Architecture](security/security_architecture.md) — bcrypt, JWT lifecycle, defense-in-depth, audit logging
+- [RBAC Matrix](security/rbac_matrix.md) — `analyst`, `reviewer`, and `admin` permissions enforced on backend
+- [Human Approval Workflow](security/approval_workflow.md) — Briefing state machine (`draft → approved → published`)
+
+### Deployment & DevOps
+- [Deployment Architecture](deployment/deployment_architecture.md) — Dev vs prod topology and environment variable template
+- [Docker Compose Design](deployment/docker_design.md) — Services, health checks, volumes, profiles, and Docker prerequisite note
+- [CI/CD Design (GitHub Actions)](deployment/ci_cd_design.md) — Python lint/pytest, frontend lint/build, and test reporting
+
+### Architecture Decision Records (ADRs)
+- [ADR-001: Why PostgreSQL](adr/ADR-001-postgresql.md)
+- [ADR-002: Why pgvector](adr/ADR-002-pgvector.md)
+- [ADR-003: Why Bronze–Silver–Gold](adr/ADR-003-bronze-silver-gold.md)
+- [ADR-004: Why FastAPI](adr/ADR-004-fastapi.md)
+- [ADR-005: Why React and Vite](adr/ADR-005-react-vite.md)
+- [ADR-006: Why Hybrid Rule + LLM Classification](adr/ADR-006-hybrid-classification.md)
+- [ADR-007: Why RAG](adr/ADR-007-rag.md)
+- [ADR-008: Why LangGraph](adr/ADR-008-langgraph.md)
+- [ADR-009: Why Human Approval Before Publishing](adr/ADR-009-human-approval.md)
+
+---
+
+## Authoritative Phase 1 Baseline
+
+| Product Code | Recall Records | Adverse Events |
+|---|---:|---:|
+| `FPA` | 179 | 327,724 |
+| `LRO` | 239 | 15,567 |
+| `JWH` | 40 | 27,689 |
+| `JAK` | 96 | 635 |
+| `DQY` | 23 | 9,374 |
+| **TOTAL** | **577** | **380,989** |
+
+**Analysis Window:** `2023-12-24` to `2026-12-24` · **Recall filter:** `event_date_initiated` · **Event filter:** `date_received`
