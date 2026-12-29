@@ -7,6 +7,14 @@ This repository currently contains **Phase 2: System Design & Architecture** del
 
 ## Quick Navigation
 
+### Phase 3 Foundation & Verification
+- [Security Remediation & DB Role Report](SECURITY_REMEDIATION_REPORT.md) — `0` npm vulnerabilities (`vite 6.4.6`, `react-router-dom 7.18.8`), dual DB roles, Alembic prep
+- [Phase 3 Final Validation Report](PHASE_3_FINAL_VALIDATION_REPORT.md) — Live Docker runtime checks, security/config audit, and Phase 4 sign-off
+- [Phase 3 Pre-Implementation Inspection Report](PHASE_3_INSPECTION_REPORT.md) — Workspace, toolchain, disk space, and Git preservation snapshot
+- [Phase 3 Implementation Report](PHASE_3_IMPLEMENTATION_REPORT.md) — Backend/frontend/Docker scaffolding and acceptance checklist
+- [Phase 3 Test Report](PHASE_3_TEST_REPORT.md) — Actual pytest, Ruff, TypeScript, ESLint, Vite build, and Compose validation results
+- [Phase 3 Local Setup Guide](PHASE_3_SETUP_GUIDE.md) — Windows PowerShell setup and verification commands
+
 ### Phase 2 Overview & Status
 - [Phase 2 Completion Report](PHASE_2_COMPLETION_REPORT.md) — Summary, architecture decisions, verification checklist, and Phase 3 handoff
 - [Project Roadmap (Phases 1–11)](project_roadmap.md) — Full phased execution plan and acceptance criteria
@@ -22,6 +30,10 @@ This repository currently contains **Phase 2: System Design & Architecture** del
 - [Database Schema](database/database_schema.md) — Full table-by-table column, key, and constraint specification
 - [Entity-Relationship Diagram (ERD)](database/erd.md) — Mermaid `erDiagram` of all 13 tables
 - [PostgreSQL DDL (`schema.sql`)](database/schema.sql) — Executable SQL blueprint (design artifact; not run yet)
+- [Reference Seed Data (`seed.sql`)](database/seed.sql) — Idempotent reference data + verification queries (not run yet)
+- [Database Role Strategy](database/DATABASE_ROLE_STRATEGY.md) — `devicewatch_admin` vs least-privilege `devicewatch_app` and audit-log privilege matrix
+- [Least-Privilege Role Script (`roles.sql`)](database/roles.sql) — Safe, password-free role setup script (not run yet)
+- [Database Security Review](database/DATABASE_SECURITY_REVIEW.md) — Per-table privilege matrix, rationale, and verification SQL (not run yet)
 - [Indexing Strategy](database/indexing_strategy.md) — B-Tree, GIN, partial, and HNSW `pgvector` index rationale
 
 ### AI/ML Intelligence Layer

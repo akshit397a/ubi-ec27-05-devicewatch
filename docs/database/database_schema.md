@@ -3,6 +3,7 @@
 > **Phase:** 2 — System Design & Architecture  
 > **Database Engine:** PostgreSQL 16 with `pgvector` extension  
 > **Executable DDL:** [schema.sql](schema.sql)  
+> **Seed Data:** [seed.sql](seed.sql)  
 > **Visual ERD:** [erd.md](erd.md)  
 > **Indexing Plan:** [indexing_strategy.md](indexing_strategy.md)
 
@@ -15,7 +16,7 @@ A normalized relational schema in **PostgreSQL 16** with **pgvector** supporting
 
 ### HOW
 - **10 core tables:** `devices`, `adverse_events`, `recalls`, `failure_modes`, `event_classifications`, `document_embeddings`, `users`, `roles`, `briefings`, `audit_logs`.
-- **3 supporting tables:** `adverse_event_devices`, `event_narratives`, and `pipeline_runs` to properly model FDA's nested arrays and track incremental ETL runs.
+- **4 supporting tables:** `adverse_event_devices`, `event_narratives`, `pipeline_runs`, and `raw_fda_records` (Bronze raw openFDA JSON payloads) to properly model FDA's nested arrays, track incremental ETL runs, and preserve immutable raw API records inside PostgreSQL.
 - Surrogate `BIGSERIAL`/`SERIAL` primary keys for compact internal joins, paired with `UNIQUE` constraints on natural FDA source identifiers (`mdr_report_key`, `cfres_id`, `product_code`).
 
 ### WHY
@@ -74,12 +75,28 @@ Tracks incremental ingestion runs for lineage and observability.
 | `window_start` | `DATE` | NO | — | Filter start date |
 | `window_end` | `DATE` | NO | — | Filter end date |
 | `status` | `VARCHAR(20)` | NO | `CHECK IN ('running','completed','partial_success','failed')` | Run status |
-| `records_fetched` | `INTEGER` | NO | `DEFAULT 0` | Raw records pulled |
-| `records_loaded` | `INTEGER` | NO | `DEFAULT 0` | Silver rows upserted |
-| `records_quarantined` | `INTEGER` | NO | `DEFAULT 0` | Invalid rows quarantined |
+| `records_fetched` | `INTEGER` | NO | `DEFAULT 0`, `CHECK (>= 0)` | Raw records pulled |
+| `records_loaded` | `INTEGER` | NO | `DEFAULT 0`, `CHECK (>= 0)` | Silver rows upserted |
+| `records_quarantined` | `INTEGER` | NO | `DEFAULT 0`, `CHECK (>= 0)` | Invalid rows quarantined |
 | `error_message` | `TEXT` | YES | — | Failure detail if any |
 | `started_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Start timestamp |
 | `completed_at` | `TIMESTAMPTZ` | YES | — | End timestamp |
+
+### 3.2b `raw_fda_records` *(Supporting — Bronze Layer)*
+Preserves verbatim openFDA API JSON payloads in PostgreSQL so Silver transforms can be replayed or audited directly from the database alongside filesystem Bronze archives.
+
+| Column | Type | Nullable | Constraints / Keys | Purpose |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | NO | `PK` | Surrogate PK |
+| `source_api` | `VARCHAR(30)` | NO | `CHECK IN ('recall','event')` | FDA endpoint |
+| `source_record_id` | `VARCHAR(64)` | NO | `UNIQUE(source_api, source_record_id, payload_hash)` | FDA `cfres_id` or `mdr_report_key` |
+| `product_code` | `VARCHAR(10)` | YES | `FK → devices.product_code`, `CHECK (NULL OR UPPER)` | Tracked product code if matched |
+| `payload` | `JSONB` | NO | — (no default GIN index; see [indexing_strategy.md](indexing_strategy.md)) | Exact raw FDA JSON payload |
+| `payload_hash` | `CHAR(64)` | NO | Part of `UNIQUE` key | SHA-256 hash of canonical JSON |
+| `ingestion_run_id` | `BIGINT` | YES | `FK → pipeline_runs.id` | Run that fetched this payload |
+| `fetched_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Fetch timestamp |
+
+*Raw-to-Silver transformation flow:* For `source_api = 'event'`, the Silver loader parses `payload` into one `adverse_events` row (`mdr_report_key`), explodes `payload->'device'` into `adverse_event_devices`, and explodes `payload->'mdr_text'` into `event_narratives`. For `source_api = 'recall'`, `payload` maps directly into `recalls` (`cfres_id`). All transforms are idempotent via `record_hash` and `ON CONFLICT` upserts.
 
 ### 3.3 `adverse_events`
 One row per unique FDA Medical Device Report (MDR).
@@ -89,7 +106,7 @@ One row per unique FDA Medical Device Report (MDR).
 | `id` | `BIGSERIAL` | NO | `PK` | Surrogate PK for compact joins |
 | `mdr_report_key` | `VARCHAR(64)` | NO | `UNIQUE` | Official FDA MDR report identifier |
 | `report_number` | `VARCHAR(64)` | YES | Indexed | Optional FDA report number |
-| `primary_product_code` | `VARCHAR(10)` | NO | `FK → devices.product_code` | Matched target product code for fast filtering |
+| `primary_product_code` | `VARCHAR(10)` | NO | `FK → devices.product_code` | Matched target product code for fast filtering (see multi-code rule below) |
 | `date_received` | `DATE` | NO | Indexed | Standardized from FDA `YYYYMMDD` |
 | `date_of_event` | `DATE` | YES | — | Optional event occurrence date |
 | `event_type` | `VARCHAR(100)` | YES | Indexed | e.g., Malfunction, Injury, Death |
@@ -100,6 +117,8 @@ One row per unique FDA Medical Device Report (MDR).
 | `created_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | First loaded |
 | `updated_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Last updated |
 
+*Multi-product-code rule:* When one MDR `device[]` array contains multiple tracked product codes (e.g., both `FPA` and `LRO`), Silver logic preserves **every** device entry in `adverse_event_devices` and deterministically sets `adverse_events.primary_product_code` to the tracked code with the **lowest `device_sequence`** (FDA's primary device order). Queries requiring exact multi-device inclusion counts should join/filter `adverse_event_devices.product_code`.
+
 ### 3.4 `adverse_event_devices` *(Supporting)*
 Handles the 1-to-many `device[]` array inside each FDA adverse event JSON.
 
@@ -107,8 +126,8 @@ Handles the 1-to-many `device[]` array inside each FDA adverse event JSON.
 |---|---|---|---|---|
 | `id` | `BIGSERIAL` | NO | `PK` | Surrogate PK |
 | `adverse_event_id` | `BIGINT` | NO | `FK → adverse_events.id ON DELETE CASCADE` | Parent event |
-| `device_sequence` | `INTEGER` | NO | `UNIQUE(adverse_event_id, device_sequence)` | Position in `device[]` |
-| `product_code` | `VARCHAR(10)` | YES | Indexed | `device_report_product_code` |
+| `device_sequence` | `INTEGER` | NO | `UNIQUE(adverse_event_id, device_sequence)`, `CHECK (>= 0)` | Position in `device[]` |
+| `product_code` | `VARCHAR(10)` | YES | Indexed, `CHECK (NULL OR UPPER)` | `device_report_product_code` |
 | `brand_name` | `VARCHAR(255)` | YES | — | Device brand/trade name |
 | `generic_name` | `VARCHAR(255)` | YES | — | Device generic name |
 | `manufacturer_name` | `VARCHAR(255)` | YES | — | `manufacturer_d_name` |
@@ -124,7 +143,7 @@ Handles the 1-to-many `mdr_text[]` narrative entries inside each FDA adverse eve
 | `adverse_event_id` | `BIGINT` | NO | `FK → adverse_events.id ON DELETE CASCADE` | Parent event |
 | `text_type_code` | `VARCHAR(100)` | YES | — | Narrative type (e.g., Description of Event) |
 | `narrative_text` | `TEXT` | NO | — | Cleaned narrative text |
-| `text_hash` | `CHAR(64)` | NO | `UNIQUE(adverse_event_id, text_type_code, text_hash)` | Deduplicates repeated blocks |
+| `text_hash` | `CHAR(64)` | NO | `UNIQUE NULLS NOT DISTINCT(adverse_event_id, text_type_code, text_hash)` | Deduplicates repeated blocks (including when `text_type_code` is `NULL`) |
 | `created_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Insert timestamp |
 
 ### 3.6 `recalls`
@@ -202,6 +221,8 @@ Stores rule-based, LLM-based, and human-reviewed failure-mode labels.
 | `reviewed_at` | `TIMESTAMPTZ` | YES | — | Review timestamp |
 | `classified_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Prediction timestamp |
 
+*Review consistency constraint:* `chk_clf_review_all_or_none` guarantees that `human_reviewed_mode_id`, `reviewed_by_user_id`, and `reviewed_at` are either **all `NULL`** or **all populated**.
+
 ### 3.11 `document_embeddings`
 Vector store inside PostgreSQL using `pgvector` for RAG semantic search.
 
@@ -212,7 +233,7 @@ Vector store inside PostgreSQL using `pgvector` for RAG semantic search.
 | `source_record_id` | `VARCHAR(64)` | NO | Indexed | FDA `mdr_report_key` or `cfres_id` |
 | `product_code` | `VARCHAR(10)` | NO | `FK → devices.product_code` | Fast metadata pre-filter |
 | `event_date` | `DATE` | YES | Indexed | Date filter for RAG |
-| `chunk_index` | `INTEGER` | NO | `UNIQUE(source_type, source_record_id, chunk_index, embedding_model)` | Chunk order |
+| `chunk_index` | `INTEGER` | NO | `CHECK (>= 0)`, `UNIQUE(source_type, source_record_id, chunk_index, embedding_model)` | Chunk order |
 | `content_text` | `TEXT` | NO | — | Chunk text passed to LLM |
 | `text_hash` | `CHAR(64)` | NO | — | Avoids redundant re-embedding |
 | `embedding` | `VECTOR(384)` | NO | HNSW/IVFFlat index | Dense embedding vector |
@@ -243,7 +264,7 @@ Surveillance briefings generated by the LangGraph agent and governed by HITL app
 | `created_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Created at |
 | `updated_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Updated at |
 
-*Database-level safety check:* `CHECK (status <> 'published' OR (reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL AND published_at IS NOT NULL))` guarantees that **not even a direct SQL bug** can mark a briefing `published` without a human reviewer recorded.
+*Database-level safety checks:* `chk_briefing_window`, `chk_briefing_review_requires_actor`, `chk_briefing_reject_requires_notes`, and `chk_briefing_publish_requires_review` guarantee that **not even a direct SQL bug** can mark a briefing `approved`, `rejected`, or `published` without the required reviewer metadata, rejection notes, or publish timestamp.
 
 ### 3.13 `audit_logs`
 Append-only trail of security-sensitive and surveillance actions.
@@ -251,13 +272,24 @@ Append-only trail of security-sensitive and surveillance actions.
 | Column | Type | Nullable | Constraints / Keys | Purpose |
 |---|---|---|---|---|
 | `id` | `BIGSERIAL` | NO | `PK` | Log ID |
-| `user_id` | `BIGINT` | YES | `FK → users.id ON DELETE SET NULL` | Actor (NULL for system/failed login) |
+| `user_id` | `BIGINT` | YES | `FK → users.id ON DELETE RESTRICT` | Actor (`NULL` allowed only for system/failed login events) |
 | `action` | `VARCHAR(100)` | NO | Indexed | e.g., `BRIEFING_APPROVED`, `RAG_QUERY` |
 | `entity_type` | `VARCHAR(50)` | YES | Indexed | e.g., `briefing`, `user`, `recall` |
 | `entity_id` | `VARCHAR(64)` | YES | — | Affected record ID |
 | `ip_address` | `VARCHAR(45)` | YES | — | Client IPv4/IPv6 |
 | `details` | `JSONB` | NO | `DEFAULT '{}'::jsonb` | Structured context (never passwords/JWTs) |
 | `created_at` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Immutable timestamp |
+
+*Append-only & accountability policy:*
+- `schema.sql` defines trigger `trg_audit_logs_append_only` (`BEFORE UPDATE OR DELETE ON audit_logs`) calling `prevent_audit_log_mutation()` to reject mutations at the database level.
+- Because `BEFORE` triggers do **not** intercept `TRUNCATE`, Phase 4 must also restrict runtime DB role privileges:
+  ```sql
+  GRANT SELECT, INSERT ON audit_logs TO devicewatch_app;
+  GRANT USAGE, SELECT ON SEQUENCE audit_logs_id_seq TO devicewatch_app;
+  REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM devicewatch_app;
+  ```
+- `audit_logs.user_id` uses **`ON DELETE RESTRICT`** instead of `ON DELETE SET NULL` so the foreign key does not conflict with the append-only trigger (`ON DELETE SET NULL` would attempt an internal `UPDATE` on `audit_logs`).
+- User accounts must be **soft-deleted** (`users.is_active = FALSE`), never hard-deleted, preserving actor attribution in `audit_logs.user_id`. Application writers should also store `actor_email` and `actor_role` inside `details` JSONB.
 
 ---
 
@@ -275,4 +307,6 @@ Append-only trail of security-sensitive and surveillance actions.
 - `users` 1 ── * `briefings` (`created_by_user_id`, `reviewed_by_user_id`)
 - `users` 1 ── * `event_classifications` (`reviewed_by_user_id`)
 - `users` 1 ── * `audit_logs`
+- `devices` 1 ── * `raw_fda_records` (via `product_code`, optional)
+- `pipeline_runs` 1 ── * `raw_fda_records` (via `ingestion_run_id`)
 - `pipeline_runs` 1 ── * `adverse_events` and `recalls`

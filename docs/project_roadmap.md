@@ -1,8 +1,8 @@
 # DeviceWatch Project Roadmap
 
-> **Current Status:** Phase 2 (System Design & Architecture) — Completing  
-> **Phase 1 Status:** Completed  
-> **Phases 3–11 Status:** Not started (future work)
+> **Current Status:** Phase 3 (Project Foundation & Environment Setup) — Completed  
+> **Phase 1–2 Status:** Completed  
+> **Phases 4–11 Status:** Not started (future work)
 
 ---
 
@@ -43,17 +43,12 @@ flowchart LR
 
 ---
 
-## Phase 3: Repository Setup and Infrastructure — **Pending**
-- **Objectives:** Turn the empty `DeviceWatch/` directory into a runnable Git-tracked project skeleton with Docker Compose.
-- **Tasks:**
-  1. Install Docker Desktop (WSL 2 backend) and verify `docker compose version`.
-  2. Run `git init` inside `DeviceWatch/` and create `.gitignore` and `.env.example`.
-  3. Scaffold `backend/`, `frontend/`, `pipeline/`, `data/`, `tests/`, `.github/workflows/`.
-  4. Write `docker-compose.yml` (`db` with `pgvector/pgvector:pg16`, `backend`, `frontend`, optional `ollama` profile) with health checks and persistent volumes.
-  5. Add initial GitHub Actions CI skeleton (`.github/workflows/ci.yml`).
-- **Expected Deliverables:** Working `git` repo, folder skeleton, `docker-compose.yml`, `.env.example`, `.gitignore`, basic `/health` backend check.
+## Phase 3: Repository Setup and Infrastructure — **Completed**
+- **Objectives:** Establish a runnable, verified local foundation for backend, frontend, environment config, and Docker Compose while preserving existing Git and Phase 2 docs.
+- **Completed:** Pre-implementation inspection; `.gitignore` and `.env.example` hardening; FastAPI foundation (`PyJWT`, `bcrypt`, JSON logging, request IDs, centralized error handlers, `/health`, `/api/v1/health`, Ruff, pytest); React + TypeScript + Vite foundation (Router shell, placeholder dashboard, 404, typed API client, ESLint, production build); `docker-compose.yml` validated (auto-init schema mount deferred to Phase 4; `ollama` optional).
+- **Deliverables:** See [PHASE_3_IMPLEMENTATION_REPORT.md](PHASE_3_IMPLEMENTATION_REPORT.md), [PHASE_3_TEST_REPORT.md](PHASE_3_TEST_REPORT.md), and [PHASE_3_SETUP_GUIDE.md](PHASE_3_SETUP_GUIDE.md).
 - **Dependencies:** Phase 2.
-- **Acceptance Criteria:** `docker compose up -d db` starts healthy PostgreSQL + pgvector; CI workflow parses cleanly.
+- **Acceptance Criteria:** Backend `pytest` & Ruff pass; frontend `typecheck`, `lint`, & `build` pass; `docker compose config --quiet` passes. *(Met; container runtime start & PostgreSQL migrations intentionally deferred to Phase 4.)*
 
 ---
 

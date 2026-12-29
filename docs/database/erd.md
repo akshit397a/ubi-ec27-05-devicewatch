@@ -14,6 +14,8 @@ erDiagram
         varchar medical_specialty
         varchar device_class
         boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     PIPELINE_RUNS {
@@ -26,6 +28,20 @@ erDiagram
         int records_fetched
         int records_loaded
         int records_quarantined
+        text error_message
+        timestamptz started_at
+        timestamptz completed_at
+    }
+
+    RAW_FDA_RECORDS {
+        bigserial id PK
+        varchar source_api
+        varchar source_record_id
+        varchar product_code FK
+        jsonb payload
+        char payload_hash
+        bigint ingestion_run_id FK
+        timestamptz fetched_at
     }
 
     ADVERSE_EVENTS {
@@ -37,8 +53,11 @@ erDiagram
         date date_of_event
         varchar event_type
         varchar manufacturer_name
+        varchar source_file
         char record_hash
         bigint ingestion_run_id FK
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     ADVERSE_EVENT_DEVICES {
@@ -49,6 +68,7 @@ erDiagram
         varchar brand_name
         varchar generic_name
         varchar manufacturer_name
+        varchar model_number
         varchar udi_di
     }
 
@@ -58,6 +78,7 @@ erDiagram
         varchar text_type_code
         text narrative_text
         char text_hash
+        timestamptz created_at
     }
 
     RECALLS {
@@ -69,9 +90,13 @@ erDiagram
         date event_date_terminated
         varchar recall_status
         varchar recalling_firm
+        text product_description
         text reason_for_recall
+        varchar source_file
         char record_hash
         bigint ingestion_run_id FK
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     FAILURE_MODES {
@@ -80,6 +105,7 @@ erDiagram
         varchar name UK
         text description
         boolean is_active
+        timestamptz created_at
     }
 
     EVENT_CLASSIFICATIONS {
@@ -89,8 +115,10 @@ erDiagram
         numeric confidence_score
         varchar classification_method
         varchar model_or_ruleset_version
+        text rationale
         int human_reviewed_mode_id FK
         bigint reviewed_by_user_id FK
+        timestamptz reviewed_at
         timestamptz classified_at
     }
 
@@ -102,15 +130,18 @@ erDiagram
         date event_date
         int chunk_index
         text content_text
+        char text_hash
         vector embedding
         varchar embedding_model
         jsonb metadata
+        timestamptz created_at
     }
 
     ROLES {
         serial id PK
         varchar name UK
         text description
+        timestamptz created_at
     }
 
     USERS {
@@ -120,20 +151,29 @@ erDiagram
         varchar password_hash
         int role_id FK
         boolean is_active
+        timestamptz last_login_at
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     BRIEFINGS {
         bigserial id PK
         varchar title
         varchar product_code FK
+        date analysis_window_start
+        date analysis_window_end
         text summary_markdown
         jsonb source_citations
         varchar status
         boolean generated_by_agent
+        varchar agent_model_version
         bigint created_by_user_id FK
         bigint reviewed_by_user_id FK
+        text review_notes
         timestamptz reviewed_at
         timestamptz published_at
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     AUDIT_LOGS {
@@ -147,31 +187,34 @@ erDiagram
         timestamptz created_at
     }
 
-    DEVICES ||--o{ PIPELINE_RUNS : "tracks"
+    DEVICES |o--o{ PIPELINE_RUNS : "tracks"
+    DEVICES |o--o{ RAW_FDA_RECORDS : "tags_raw"
     DEVICES ||--o{ ADVERSE_EVENTS : "categorizes"
     DEVICES ||--o{ RECALLS : "categorizes"
     DEVICES ||--o{ DOCUMENT_EMBEDDINGS : "tags"
-    DEVICES ||--o{ BRIEFINGS : "focuses_on"
+    DEVICES |o--o{ BRIEFINGS : "focuses_on"
 
-    PIPELINE_RUNS ||--o{ ADVERSE_EVENTS : "loads"
-    PIPELINE_RUNS ||--o{ RECALLS : "loads"
+    PIPELINE_RUNS |o--o{ RAW_FDA_RECORDS : "fetches"
+    PIPELINE_RUNS |o--o{ ADVERSE_EVENTS : "loads"
+    PIPELINE_RUNS |o--o{ RECALLS : "loads"
 
     ADVERSE_EVENTS ||--o{ ADVERSE_EVENT_DEVICES : "contains"
     ADVERSE_EVENTS ||--o{ EVENT_NARRATIVES : "contains"
     ADVERSE_EVENTS ||--o{ EVENT_CLASSIFICATIONS : "classified_as"
 
     FAILURE_MODES ||--o{ EVENT_CLASSIFICATIONS : "predicted_mode"
-    FAILURE_MODES ||--o{ EVENT_CLASSIFICATIONS : "human_reviewed_mode"
+    FAILURE_MODES |o--o{ EVENT_CLASSIFICATIONS : "human_reviewed_mode"
 
     ROLES ||--o{ USERS : "assigned_to"
     USERS ||--o{ BRIEFINGS : "creates"
-    USERS ||--o{ BRIEFINGS : "reviews"
-    USERS ||--o{ EVENT_CLASSIFICATIONS : "reviews_label"
-    USERS ||--o{ AUDIT_LOGS : "triggers"
+    USERS |o--o{ BRIEFINGS : "reviews"
+    USERS |o--o{ EVENT_CLASSIFICATIONS : "reviews_label"
+    USERS |o--o{ AUDIT_LOGS : "triggers"
 ```
 
 ## Notes on Reading This Diagram
 
-- **`||--o{`** means "one-to-zero-or-more" (e.g., one `ADVERSE_EVENTS` record can have zero, one, or many `EVENT_NARRATIVES`).
+- **`||--o{`** means "mandatory one-to-zero-or-more" (used where the child foreign key is `NOT NULL`, e.g., every `EVENT_NARRATIVES` row must reference one `ADVERSE_EVENTS` row).
+- **`|o--o{`** means "optional one-to-zero-or-more" (used where the child foreign key is nullable, e.g., `AUDIT_LOGS.user_id` may be `NULL` for system/failed-login events, and `BRIEFINGS.reviewed_by_user_id` is `NULL` while in `draft`).
 - `DOCUMENT_EMBEDDINGS` intentionally references `source_record_id` (`mdr_report_key` or `cfres_id`) polymorphically alongside `source_type` so a single vector table serves both adverse-event narratives and recall reasons.
-- `BRIEFINGS` has two relationships to `USERS`: the **author/requester** (`created_by_user_id`) and the **human approver** (`reviewed_by_user_id`), enforcing separation of duties.
+- `BRIEFINGS` has two relationships to `USERS`: the **author/requester** (`created_by_user_id`, mandatory) and the **human approver** (`reviewed_by_user_id`, optional until reviewed), enforcing separation of duties.

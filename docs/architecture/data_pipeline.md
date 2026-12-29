@@ -101,7 +101,14 @@ data/bronze/
 **Why partition `FPA` events by month?**  
 openFDA pagination (`skip` + `limit`) has a practical limit (`skip` up to 25,000 per query, `limit` up to 1,000 per page). Since `FPA` alone has **327,724 adverse events**, querying the entire 3-year window with `skip` would fail past 25,000 records. Splitting requests by **date windows** (monthly or weekly for high-volume `FPA`) ensures complete extraction without hitting the `skip` ceiling.
 
-**What is stored:** Complete untouched JSON (`meta` + `results[]`). No columns dropped, no strings modified.
+**What is stored:** Complete untouched JSON (`meta` + `results[]`) on disk **and** per-record raw JSONB payloads in PostgreSQL table `raw_fda_records` (`source_api`, `source_record_id`, `product_code`, `payload`, `payload_hash`, `ingestion_run_id`, `fetched_at`). Identical re-fetches are deduplicated via `UNIQUE(source_api, source_record_id, payload_hash)`, while changed FDA payloads are preserved as new versioned Bronze rows.
+
+**Raw-to-Silver Transformation Flow:**
+1. Query `raw_fda_records` for a given `ingestion_run_id` (or replay window).
+2. Validate required keys and standardize dates/strings (`VAL-01` to `VAL-08`), quarantining invalid payloads to `data/silver/quarantine/`.
+3. For `source_api = 'event'`: upsert parent row into `adverse_events` (`mdr_report_key`), explode `payload->'device'` into `adverse_event_devices` (preserving all tracked and non-tracked device codes with `device_sequence`), and explode `payload->'mdr_text'` into `event_narratives` (deduplicated via `UNIQUE NULLS NOT DISTINCT`).
+4. For `source_api = 'recall'`: upsert into `recalls` (`cfres_id`).
+5. **Deterministic multi-product-code rule:** If an MDR's `device[]` array contains multiple tracked codes (e.g., `FPA` and `LRO`), keep **every** device row in `adverse_event_devices` and assign `adverse_events.primary_product_code` to the tracked code appearing at the **lowest `device_sequence`** (FDA's primary device order). Exact per-device inclusion analytics should query `adverse_event_devices.product_code`.
 
 ---
 

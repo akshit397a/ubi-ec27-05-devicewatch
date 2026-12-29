@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.crt
+*.p12
 
 # Python
 __pycache__/
@@ -11,6 +15,7 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 .coverage
 htmlcov/
 reports/
@@ -20,6 +25,7 @@ node_modules/
 frontend/dist/
 frontend/.vite/
 npm-debug.log*
+*.tsbuildinfo
 
 # Local Medallion data lake (keep folder structure via .gitkeep)
 data/bronze/*
@@ -28,6 +34,15 @@ data/silver/*
 !data/silver/.gitkeep
 data/gold/*
 !data/gold/.gitkeep
+
+# Local DB volumes, downloaded datasets & model weights
+pgdata/
+ollama_models/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
 
 # IDE / OS
 .vscode/

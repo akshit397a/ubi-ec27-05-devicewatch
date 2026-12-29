@@ -45,6 +45,10 @@ We use three PostgreSQL index types:
 | `audit_logs` | `idx_audit_user_created` | B-Tree | `(user_id, created_at DESC)` | User activity inspection |
 | `audit_logs` | `idx_audit_entity` | B-Tree | `(entity_type, entity_id)` | Full history for one briefing or user |
 | `pipeline_runs` | `idx_pipeline_runs_lookup` | B-Tree | `(source_api, product_code, window_end DESC)` | Finding latest incremental ingestion watermark |
+| `raw_fda_records` | `idx_raw_fda_product_fetched` | B-Tree | `(product_code, fetched_at DESC)` | Browsing raw Bronze records by product code & recency |
+| `raw_fda_records` | `idx_raw_fda_run` | B-Tree | `(ingestion_run_id)` | Replaying or auditing all raw payloads from one ETL run |
+
+*Why no default GIN index on `raw_fda_records.payload`?* Indexing every key and value inside 380,989+ large nested openFDA JSONB payloads creates substantial write amplification, slows bulk Phase 4 ingestion, and increases disk/RAM usage — while normal Silver replay and lookup queries only need `ingestion_run_id`, `(product_code, fetched_at)`, or `(source_api, source_record_id)`. If future ad-hoc JSONB containment queries (`@>`) become frequent and slow under `EXPLAIN ANALYZE`, add a targeted `USING gin (payload jsonb_path_ops)` index instead of a default GIN index.
 | `document_embeddings` | `idx_embeddings_code_date` | B-Tree | `(product_code, event_date DESC)` | Metadata pre-filtering during RAG search |
 | `document_embeddings` | `idx_embeddings_source` | B-Tree | `(source_type, source_record_id)` | Fetching or deleting all chunks for one FDA record |
 | `document_embeddings` | `idx_embeddings_metadata_gin` | GIN | `(metadata)` | Flexible JSONB filtering in future RAG extensions |
