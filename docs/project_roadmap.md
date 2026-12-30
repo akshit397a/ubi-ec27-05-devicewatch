@@ -1,8 +1,8 @@
 # DeviceWatch Project Roadmap
 
-> **Current Status:** Phase 3 (Project Foundation & Environment Setup) — Completed  
-> **Phase 1–2 Status:** Completed  
-> **Phases 4–11 Status:** Not started (future work)
+> **Current Status:** Phase 4 (Database Initialization & Security Hardening) — **PASS WITH CONDITIONS**  
+> **Phases 1–3 Status:** Completed  
+> **Phases 5–11 Status:** Not started (future work)
 
 ---
 
@@ -52,16 +52,10 @@ flowchart LR
 
 ---
 
-## Phase 4: Database and Data Ingestion — **Pending**
-- **Objectives:** Apply the PostgreSQL schema and build Bronze ingestion scripts for all 5 product codes.
-- **Tasks:**
-  1. Apply [schema.sql](database/schema.sql) via Alembic migrations.
-  2. Seed `devices`, `roles`, `failure_modes`, and initial dev users (hashed passwords).
-  3. Implement windowed openFDA ingestion for recalls (`event_date_initiated`) and adverse events (`date_received`, chunked for `FPA` to avoid `skip` limits) with retry/backoff and manifests.
-  4. Populate `pipeline_runs` tracking table.
-- **Expected Deliverables:** Migrated PostgreSQL DB, seeded reference tables, Bronze raw JSON archive + manifests.
-- **Dependencies:** Phase 3.
-- **Acceptance Criteria:** All 5 product codes fetched into Bronze without unhandled errors; `mdr_report_key` uniqueness verified against real data.
+## Phase 4: Database and Data Ingestion — **PASS WITH CONDITIONS (DB Foundation Complete; Ingestion Pending)**
+- **Completed:** Preflight report; initial Alembic migration `0001_initial_schema` deploying all 14 tables + `pgvector` HNSW + security functions/trigger; idempotent `seed.sql` (verified x2); `roles.sql` (verified x2) creating least-privilege `devicewatch_app` with `10` explicit sequences; **62 live PostgreSQL tests passed**.
+- **Condition Remaining:** Interactive `\password devicewatch_app` + adding `APP_DB_USER`/`APP_DB_PASSWORD` to local `.env` for backend TCP login as `devicewatch_app`.
+- **Deliverables:** [PHASE_4_IMPLEMENTATION_REPORT.md](PHASE_4_IMPLEMENTATION_REPORT.md), [PHASE_4_SECURITY_VALIDATION_REPORT.md](PHASE_4_SECURITY_VALIDATION_REPORT.md), [PHASE_4_TEST_REPORT.md](PHASE_4_TEST_REPORT.md), [role_permission_matrix.md](database/role_permission_matrix.md).
 
 ---
 

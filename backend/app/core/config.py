@@ -8,13 +8,11 @@ from sqlalchemy.engine import URL
 class Settings(BaseSettings):
     """Centralized settings for DeviceWatch backend.
 
-    Supports both Phase 3 variable names (`APP_ENV`, `SECRET_KEY`,
-    `ACCESS_TOKEN_EXPIRE_MINUTES`) and legacy aliases (`ENVIRONMENT`,
-    `JWT_SECRET_KEY`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`).
-
-    Database connections are separated into:
-      - `admin_database_url`: Alembic migrations & controlled admin tasks only.
+    Strict database separation:
+      - `admin_database_url`: Alembic migrations & controlled admin tasks ONLY.
       - `app_database_url`: FastAPI least-privilege runtime (`devicewatch_app`).
+      - `effective_database_url`: Strictly returns `app_database_url` — NEVER
+        falls back to `DATABASE_URL` or admin/bootstrap credentials.
     """
 
     model_config = SettingsConfigDict(
@@ -57,13 +55,10 @@ class Settings(BaseSettings):
     postgres_user: str = Field(default="devicewatch_admin", alias="POSTGRES_USER")
     postgres_password: str | None = Field(default=None, alias="POSTGRES_PASSWORD")
 
-    # Database — runtime least-privilege role (FastAPI application)
+    # Database — runtime least-privilege role (FastAPI application ONLY)
     app_database_url_override: str | None = Field(default=None, alias="APP_DATABASE_URL")
     app_db_user: str = Field(default="devicewatch_app", alias="APP_DB_USER")
     app_db_password: str | None = Field(default=None, alias="APP_DB_PASSWORD")
-
-    # Legacy single URL override (retained for backward compatibility)
-    database_url: str | None = Field(default=None, alias="DATABASE_URL")
 
     # Optional future-phase integrations
     openfda_api_key: str | None = Field(default=None, alias="OPENFDA_API_KEY")
@@ -123,12 +118,19 @@ class Settings(BaseSettings):
 
     @property
     def effective_database_url(self) -> str | None:
-        """Returns runtime DB URL (prefers APP_DB_*, falls back to DATABASE_URL / admin)."""
-        if self.app_database_url:
-            return self.app_database_url
-        if self.database_url:
-            return self.database_url
-        return self.admin_database_url
+        """Strictly returns runtime `app_database_url` (NO admin or DATABASE_URL fallback)."""
+        return self.app_database_url
+
+    def require_app_database_url(self) -> str:
+        """Return runtime DB URL or raise a safe error without exposing secrets."""
+        url = self.app_database_url
+        if not url:
+            raise RuntimeError(
+                "Runtime database credentials are not configured. "
+                "Set APP_DB_USER and APP_DB_PASSWORD (or APP_DATABASE_URL). "
+                "FastAPI will never fall back to admin credentials."
+            )
+        return url
 
     @property
     def cors_origins_list(self) -> list[str]:

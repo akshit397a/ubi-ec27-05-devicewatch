@@ -7,6 +7,14 @@ This repository currently contains **Phase 2: System Design & Architecture** del
 
 ## Quick Navigation
 
+### Phase 4 Database & Security Validation
+- [Phase 4 Preflight Report](PHASE_4_PREFLIGHT_REPORT.md) — Read-only PG16/pgvector/volume inspection
+- [Phase 4 Implementation Report](PHASE_4_IMPLEMENTATION_REPORT.md) — Alembic migration, seed, roles, and remaining manual password step
+- [Phase 4 Security Validation Report](PHASE_4_SECURITY_VALIDATION_REPORT.md) — Live privilege audit and DB-vs-backend enforcement boundary
+- [Phase 4 Test Report](PHASE_4_TEST_REPORT.md) — 62 live executed PostgreSQL checks (all passing)
+- [Live Role Permission Matrix](database/role_permission_matrix.md) — Verified `information_schema` grants for `devicewatch_app`
+- [Deployment & Recovery Guide](database/deployment_and_recovery.md) — Reproducible deployment, backup, and restore commands
+
 ### Phase 3 Foundation & Verification
 - [Security Remediation & DB Role Report](SECURITY_REMEDIATION_REPORT.md) — `0` npm vulnerabilities (`vite 6.4.6`, `react-router-dom 7.18.8`), dual DB roles, Alembic prep
 - [Phase 3 Final Validation Report](PHASE_3_FINAL_VALIDATION_REPORT.md) — Live Docker runtime checks, security/config audit, and Phase 4 sign-off

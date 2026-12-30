@@ -214,7 +214,7 @@ BEGIN
         FROM pg_namespace n
         JOIN pg_roles r ON r.oid = n.nspowner
         WHERE n.nspname = 'public'
-          AND r.rolname NOT IN ('devicewatch_admin', 'devicewatch_user')
+          AND r.rolname NOT IN ('devicewatch_admin', 'devicewatch_user', 'pg_database_owner')
 
         UNION ALL
 

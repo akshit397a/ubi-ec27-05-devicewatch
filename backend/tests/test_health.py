@@ -69,6 +69,21 @@ def test_settings_aliases_and_url_encoding() -> None:
     assert "devicewatch_app:app%40pass%3Aword%2Fwith%23chars" in s.app_database_url
     # Runtime URL prefers least-privilege app role over admin role
     assert s.effective_database_url == s.app_database_url
+    assert s.require_app_database_url() == s.app_database_url
+
+    # Missing APP_DB_PASSWORD must NOT fall back to admin or DATABASE_URL
+    no_app_pw = Settings(
+        _env_file=None,
+        POSTGRES_USER="devicewatch_admin",
+        POSTGRES_PASSWORD="admin_secret_password",
+        DATABASE_URL="postgresql+psycopg://devicewatch_admin:admin_secret_password@db:5432/devicewatch",
+        APP_DB_USER="devicewatch_app",
+        APP_DB_PASSWORD=None,
+    )
+    assert no_app_pw.app_database_url is None
+    assert no_app_pw.effective_database_url is None
+    with pytest.raises(RuntimeError, match="APP_DB_USER and APP_DB_PASSWORD"):
+        no_app_pw.require_app_database_url()
 
     with pytest.raises(ValueError, match="SECRET_KEY"):
         Settings(_env_file=None, ENVIRONMENT="production", CORS_ORIGINS="http://localhost:5173")
