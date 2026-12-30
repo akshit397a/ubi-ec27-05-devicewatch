@@ -2,7 +2,7 @@
 
 > **Date:** 2026-12-29  
 > **Engine Verified:** PostgreSQL `16.16` + `pgvector 1.0.0` (live container `devicewatch-db`)  
-> **Verdict:** **PASS WITH CONDITIONS** *(all DB-level controls verified live; runtime TCP login as `devicewatch_app` awaits interactive password setup in `.env`)*
+> **Verdict:** **PASS** *(all DB-level controls, role-simulation tests, and actual TCP authentication as `devicewatch_app` verified live)*
 
 ---
 
@@ -41,12 +41,12 @@
 | **Static review** | `schema.sql`, `roles.sql`, `config.py`, `database.py`, `alembic/env.py` | **PASS** |
 | **Role simulation** | `SET LOCAL ROLE devicewatch_app` (`62/62` live PG tests, rolled back cleanly) | **PASS** |
 | **Actual TCP auth (negative)** | Missing `APP_DB_PASSWORD` → `RuntimeError`; invalid password → `FATAL: password authentication failed for user "devicewatch_app"` (no admin fallback) | **PASS** |
-| **Actual TCP auth (positive)** | Valid `devicewatch_app` login executing `SELECT current_user, current_database();` | **BLOCKED** — `APP_DB_USER` / `APP_DB_PASSWORD` not yet configured in local `.env` |
+| **Actual TCP auth (positive)** | Valid `devicewatch_app` login executing `SELECT current_user, current_database();` | **PASS** — `current_user=devicewatch_app`, `current_database=devicewatch` |
 | **FastAPI DB readiness endpoint** | `/health` and `/api/v1/health` are liveness-only (no DB ping yet) | **Not implemented** (awaiting approval if desired) |
 
 ## 4. Remaining Risks & Follow-Ups
 
-1. **Interactive `devicewatch_app` password not yet set:** `APP_DB_USER` and `APP_DB_PASSWORD` are not yet present in `.env`. Configure locally via `\password devicewatch_app`, add to `.env`, restart `backend`, and verify `SELECT current_user, current_database();` returns `devicewatch_app`, `devicewatch`.
+1. **Interactive `devicewatch_app` password — RESOLVED:** `APP_DB_USER` and `APP_DB_PASSWORD` are configured in local `.env`. Actual TCP authentication via FastAPI `Settings` succeeded (`current_user=devicewatch_app`, `current_database=devicewatch`).
 2. **Backend admin fallback — RESOLVED:** [config.py](../backend/app/core/config.py) no longer falls back to `DATABASE_URL` or `admin_database_url`. [database.py](../backend/app/core/database.py) strictly calls `require_app_database_url()` and fails clearly without exposing credentials.
 3. **Device metadata placeholders:** `seed.sql` uses placeholder `device_name` values (`Medical Device (<code>)`) — enrich in Phase 5 ingestion.
 4. **Final live audit snapshot (2026-12-29):** `alembic_version = 0001_initial_schema`; `plpgsql 1.0`, `vector 1.0.0`; `devices=5`, `roles=3`, `failure_modes=10`, `users=0`, `audit_logs=0`; `devicewatch` owned by `devicewatch_user`; `public` owned by `pg_database_owner`; `prevent_audit_log_mutation` (`prosecdef=f`) & `register_analyst_user` (`prosecdef=t`) owned by `devicewatch_user`; `trg_audit_logs_append_only` enabled (`tgenabled=O`); `seq_grants=10`; `devicewatch_pgdata` volume intact.

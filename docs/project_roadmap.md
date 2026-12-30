@@ -1,6 +1,6 @@
 # DeviceWatch Project Roadmap
 
-> **Current Status:** Phase 4 (Database Initialization & Security Hardening) — **PASS WITH CONDITIONS**  
+> **Current Status:** Phase 4 (Database Initialization & Security Hardening) — **PASS** *(DB foundation complete; ingestion pending)*  
 > **Phases 1–3 Status:** Completed  
 > **Phases 5–11 Status:** Not started (future work)
 
@@ -52,9 +52,8 @@ flowchart LR
 
 ---
 
-## Phase 4: Database and Data Ingestion — **PASS WITH CONDITIONS (DB Foundation Complete; Ingestion Pending)**
-- **Completed:** Preflight report; initial Alembic migration `0001_initial_schema` deploying all 14 tables + `pgvector` HNSW + security functions/trigger; idempotent `seed.sql` (verified x2); `roles.sql` (verified x2) creating least-privilege `devicewatch_app` with `10` explicit sequences; **62 live PostgreSQL tests passed**.
-- **Condition Remaining:** Interactive `\password devicewatch_app` + adding `APP_DB_USER`/`APP_DB_PASSWORD` to local `.env` for backend TCP login as `devicewatch_app`.
+## Phase 4: Database and Data Ingestion — **PASS (DB Foundation Complete; Ingestion Pending)**
+- **Completed:** Preflight report; initial Alembic migration `0001_initial_schema` deploying all 14 tables + `pgvector` HNSW + security functions/trigger; idempotent `seed.sql` (verified x2); `roles.sql` (verified x2) creating least-privilege `devicewatch_app` with `10` explicit sequences; admin DB fallback removed in `config.py`/`database.py`; **62 live PostgreSQL role-simulation tests + 5 pytest + 3 TCP auth checks passed** (including `current_user=devicewatch_app`, `current_database=devicewatch`).
 - **Deliverables:** [PHASE_4_IMPLEMENTATION_REPORT.md](PHASE_4_IMPLEMENTATION_REPORT.md), [PHASE_4_SECURITY_VALIDATION_REPORT.md](PHASE_4_SECURITY_VALIDATION_REPORT.md), [PHASE_4_TEST_REPORT.md](PHASE_4_TEST_REPORT.md), [role_permission_matrix.md](database/role_permission_matrix.md).
 
 ---

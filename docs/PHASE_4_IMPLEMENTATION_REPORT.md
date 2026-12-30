@@ -3,7 +3,7 @@
 > **Date:** 2026-12-29  
 > **Workspace:** `D:\DeviceWatch`  
 > **Target Database:** PostgreSQL `16.16` + `pgvector 1.0.0` (`devicewatch_pgdata` volume preserved)  
-> **Final Verdict:** **PASS WITH CONDITIONS** *(all live DB schema, seed, role, trigger, positive, negative, and integrity tests passed; interactive password assignment for `devicewatch_app` remains a manual user step)*
+> **Final Verdict:** **PASS** *(all live DB schema, seed, role, trigger, positive, negative, integrity, and actual TCP authentication checks as `devicewatch_app` passed)*
 
 ---
 
@@ -16,7 +16,7 @@
 5. **Least-privilege role setup:** executed [roles.sql](database/roles.sql) **twice** — all 6 fail-fast preflight checks passed on both runs, creating/hardening `devicewatch_app` with zero hardcoded passwords and exact least-privilege grants.
 6. **Live security & integrity testing (role simulation):** executed **62** live PostgreSQL tests (`3` admin/idempotency + `14` positive + `7` `register_analyst_user` edge cases + `23` negative `42501`/`42883` + `13` integrity + `2` admin trigger) inside `BEGIN ... ROLLBACK` — **62/62 PASSED**, leaving zero test rows behind.
 7. **Removed admin DB fallback:** updated [config.py](../backend/app/core/config.py) so `effective_database_url` strictly returns `app_database_url` (zero fallback to `DATABASE_URL` or admin credentials) and added [database.py](../backend/app/core/database.py) calling `require_app_database_url()`.
-8. **Actual TCP auth negative tests:** verified missing `APP_DB_PASSWORD` raises `RuntimeError` and invalid `APP_DB_PASSWORD` fails with `FATAL: password authentication failed for user "devicewatch_app"` over TCP (no admin fallback). Positive TCP login (`SELECT current_user, current_database();`) remains **BLOCKED** pending local `.env` password configuration.
+8. **Actual TCP auth verification (negative & positive):** verified missing `APP_DB_PASSWORD` raises `RuntimeError`, invalid `APP_DB_PASSWORD` fails with `FATAL: password authentication failed for user "devicewatch_app"` over TCP (no admin fallback), and valid `APP_DB_USER`/`APP_DB_PASSWORD` from local `.env` authenticates cleanly with `SELECT current_user, current_database();` returning `current_user=devicewatch_app, current_database=devicewatch`.
 9. **FastAPI DB readiness endpoint:** confirmed **not implemented** (`/health` and `/api/v1/health` are liveness-only); left unchanged pending approval.
 
 ---
@@ -38,18 +38,9 @@
 
 ---
 
-## 3. Condition Remaining for Full `PASS`
+## 3. Closure Status
 
-To complete TCP runtime authentication as `devicewatch_app` without exposing secrets in chat:
-1. Run interactively inside PowerShell:
-   ```powershell
-   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-   ```
-   Then inside `psql`:
-   ```sql
-   \password devicewatch_app
-   ```
-2. Add `APP_DB_USER=devicewatch_app` and `APP_DB_PASSWORD=<your-password>` to your local git-ignored `.env`.
-3. Restart `backend` (`docker compose restart backend`) and verify `SELECT current_user;` returns `devicewatch_app`.
-
-Phase 5 has **not** been started.
+- **All Phase 4 database security acceptance criteria are met (`PASS`).**
+- Runtime TCP authentication as `devicewatch_app` verified via `Settings.require_app_database_url()`.
+- FastAPI DB readiness endpoint remains **not implemented** (`/health` and `/api/v1/health` are liveness-only; pending approval if desired in Phase 6).
+- **Phase 5 has not been started.**

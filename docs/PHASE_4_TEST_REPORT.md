@@ -2,7 +2,7 @@
 
 > **Date:** 2026-12-29  
 > **Database:** PostgreSQL `16.16` + `pgvector 1.0.0` (`devicewatch-db`, volume `devicewatch_pgdata`)  
-> **Reconciliation Note:** Earlier summaries had inconsistent totals (`45` vs `62`). This inventory reflects the exact executed checks: **`62` live PostgreSQL tests (`62` PASS, `0` FAIL)** + **`5` backend pytest checks (`5` PASS, `0` FAIL)** + **`1` NOT RUN** (TCP login as `devicewatch_app`, awaiting local `.env` password).
+> **Reconciliation Note:** Earlier summaries had inconsistent totals (`45` vs `62`). This inventory reflects the exact executed checks: **`62` live PostgreSQL tests (`62` PASS, `0` FAIL)** + **`5` backend pytest checks (`5` PASS, `0` FAIL)** + **`3` TCP auth & failure-mode checks (`3` PASS, `0` FAIL)**. FastAPI DB readiness endpoint (`G-04`) is reported as **not implemented**.
 
 ---
 
@@ -18,7 +18,7 @@
 | **E. Admin Audit Trigger Tests** | 2 | 2 | 0 | 0 |
 | **Subtotal — Live PostgreSQL Tests** | **62** | **62** | **0** | **0** |
 | **F. Backend Unit Tests (`pytest`)** | 5 | 5 | 0 | 0 |
-| **G. Live TCP Auth as `devicewatch_app`** | 0 | 0 | 0 | **1** |
+| **G. Actual TCP Auth & Failure Modes** | 3 | 3 | 0 | 0 |
 
 ---
 
@@ -123,5 +123,5 @@
 |---|---|---|---|---|---|
 | G-01 | Python config unit check | Missing `APP_DB_PASSWORD` (`require_app_database_url()`) | Raises `RuntimeError`, no admin fallback | `RuntimeError` raised cleanly | **PASS** |
 | G-02 | **Actual TCP** (`127.0.0.1:5432`) | Invalid `APP_DB_PASSWORD` for `devicewatch_app` | Auth rejected, no admin fallback | `OperationalError: FATAL: password authentication failed for user "devicewatch_app"` | **PASS** |
-| G-03 | **Actual TCP** (`127.0.0.1:5432`) | Valid `devicewatch_app` login (`SELECT current_user, current_database();`) | `devicewatch_app`, `devicewatch` | `APP_DB_USER` / `APP_DB_PASSWORD` not present in local `.env` | **BLOCKED** |
+| G-03 | **Actual TCP** (`127.0.0.1:5432`) | Valid `devicewatch_app` login (`SELECT current_user, current_database();`) | `devicewatch_app`, `devicewatch` | `current_user=devicewatch_app, current_database=devicewatch` | **PASS** |
 | G-04 | Code inspection | FastAPI DB readiness endpoint | Exists or reported absent | **Not implemented** (`/health` & `/api/v1/health` are liveness-only; not added without approval) | **REPORTED** |
