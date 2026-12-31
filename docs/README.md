@@ -7,6 +7,13 @@ This repository currently contains **Phase 2: System Design & Architecture** del
 
 ## Quick Navigation
 
+### Phase 5 FDA Ingestion Pipeline
+- [Phase 5 Implementation Report](PHASE_5_IMPLEMENTATION_REPORT.md) — Pipeline architecture, files created, and verdict
+- [Phase 5 Test Report](PHASE_5_TEST_REPORT.md) — `19` pytest checks + controlled live openFDA smoke ingestion
+- [Phase 5 Data Reconciliation Report](PHASE_5_DATA_RECONCILIATION_REPORT.md) — Baseline vs smoke-test counts
+- [Ingestion Architecture](pipeline/ingestion_architecture.md) — Windowing, retry, Bronze/Silver transforms, least-privilege DB writes
+- [Ingestion Execution Guide](pipeline/ingestion_execution_guide.md) — Windows PowerShell CLI commands
+
 ### Phase 4 Database & Security Validation
 - [Phase 4 Preflight Report](PHASE_4_PREFLIGHT_REPORT.md) — Read-only PG16/pgvector/volume inspection
 - [Phase 4 Implementation Report](PHASE_4_IMPLEMENTATION_REPORT.md) — Alembic migration, seed, roles, and remaining manual password step

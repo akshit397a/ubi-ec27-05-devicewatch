@@ -1,6 +1,6 @@
 # DeviceWatch Project Roadmap
 
-> **Current Status:** Phase 4 (Database Initialization & Security Hardening) — **PASS** *(DB foundation complete; ingestion pending)*  
+> **Current Status:** Phase 5 (FDA Data Ingestion Pipeline) — **PASS WITH CONDITIONS** *(pipeline & live smoke ingestion verified; full backfill pending)*  
 > **Phases 1–3 Status:** Completed  
 > **Phases 5–11 Status:** Not started (future work)
 
@@ -58,7 +58,12 @@ flowchart LR
 
 ---
 
-## Phase 5: Data Cleaning and Classification — **Pending**
+## Phase 5: Data Ingestion Pipeline — **PASS WITH CONDITIONS**
+- **Completed:** Reusable openFDA client (`OpenFDAClient`), non-overlapping adaptive date windowing (`> 25,000` skip ceiling protection), Bronze/Silver transformers (deterministic multi-device rule + narrative dedup), least-privilege `devicewatch_app` repository, resumable orchestrator, CLI (`python -m app.pipeline`), **19/19 pytest + Ruff pass**, and **controlled live `JAK` smoke ingestion (verified idempotent on rerun)**.
+- **Condition:** Full 3-year historical backfill (`577` recalls / `380,989` events) intentionally deferred to explicit operator CLI run.
+- **Deliverables:** [PHASE_5_IMPLEMENTATION_REPORT.md](PHASE_5_IMPLEMENTATION_REPORT.md), [PHASE_5_TEST_REPORT.md](PHASE_5_TEST_REPORT.md), [PHASE_5_DATA_RECONCILIATION_REPORT.md](PHASE_5_DATA_RECONCILIATION_REPORT.md).
+
+## Phase 5b (Planned): Data Cleaning and Classification — **Pending**
 - **Objectives:** Build Silver cleaning/deduplication, Gold summary views, and the hybrid failure-mode classifier.
 - **Tasks:**
   1. Implement Silver validation, date standardization, nested `device[]`/`mdr_text[]` flattening, deduplication, and quarantine logging.

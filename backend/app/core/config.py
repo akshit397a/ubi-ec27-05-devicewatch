@@ -1,8 +1,12 @@
 """Application configuration loaded from environment variables."""
 
+from pathlib import Path
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
+
+_REPO_ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
@@ -16,7 +20,7 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", str(_REPO_ROOT_ENV)),
         env_file_encoding="utf-8",
         extra="ignore",
         populate_by_name=True,
@@ -60,8 +64,13 @@ class Settings(BaseSettings):
     app_db_user: str = Field(default="devicewatch_app", alias="APP_DB_USER")
     app_db_password: str | None = Field(default=None, alias="APP_DB_PASSWORD")
 
-    # Optional future-phase integrations
+    # Optional future-phase integrations & openFDA ingestion settings
     openfda_api_key: str | None = Field(default=None, alias="OPENFDA_API_KEY")
+    openfda_base_url: str = Field(default="https://api.fda.gov", alias="OPENFDA_BASE_URL")
+    openfda_request_timeout: float = Field(default=30.0, alias="OPENFDA_REQUEST_TIMEOUT")
+    openfda_max_retries: int = Field(default=5, alias="OPENFDA_MAX_RETRIES")
+    openfda_batch_size: int = Field(default=100, alias="OPENFDA_BATCH_SIZE")
+    openfda_date_window_days: int = Field(default=30, alias="OPENFDA_DATE_WINDOW_DAYS")
     ollama_base_url: str = Field(default="http://localhost:11434", alias="OLLAMA_BASE_URL")
     ollama_model: str = Field(default="llama3.1:8b", alias="OLLAMA_MODEL")
     embedding_model: str = Field(default="all-MiniLM-L6-v2", alias="EMBEDDING_MODEL")
